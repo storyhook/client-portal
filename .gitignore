@@ -39,3 +39,6 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# Separate repo (storyhook/rdbg) cloned here by mistake; keep it out of this repo.
+/rdbg/

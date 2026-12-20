@@ -10,6 +10,9 @@ type App = {
   slug: string;
   name: string | null;
   description?: string | null;
+  // The app's client folder. Null if RLS hides that org from this user
+  // (an app granted from another client's folder).
+  organizations: { slug: string } | null;
 };
 
 export default function Home() {
@@ -31,7 +34,7 @@ export default function Home() {
       // RLS limits rows to apps the user's org can access.
       const { data, error } = await supabase
         .from("apps")
-        .select("*");
+        .select("*, organizations(slug)");
 
       if (error) setError(error.message);
       else
@@ -87,7 +90,11 @@ export default function Home() {
             {apps.map((app) => (
               <li key={app.id}>
                 <Link
-                  href={`/apps/${app.slug}`}
+                  href={
+                    app.organizations
+                      ? `/${app.organizations.slug}/${app.slug}`
+                      : "#"
+                  }
                   className="block h-full rounded-xl border border-black/[.08] bg-white p-6 transition-colors hover:border-black/[.3] dark:border-white/[.145] dark:bg-zinc-950 dark:hover:border-white/[.4]"
                 >
                   <h2 className="text-lg font-semibold text-black dark:text-zinc-50">
