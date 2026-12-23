@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { AutoRefresh } from "../../AutoRefresh";
 import { isManageKey, latestMenu, listFoods, listKids } from "../../data";
-import { addFood, addKid, closeVoting, removeFood, removeKid, startVote } from "./actions";
+import { addFood, addKid, addToVote, closeVoting, removeFood, removeKid, startVote } from "./actions";
 
 export const metadata: Metadata = {
   title: "Dinner menu (parent)",
@@ -19,6 +19,8 @@ export default async function Page({ params }: { params: Promise<{ key: string }
   if (!(await isManageKey(key))) notFound();
   const [menu, kids, foods] = await Promise.all([latestMenu(), listKids(), listFoods()]);
   const nameOf = new Map(kids.map((k) => [k.id, k.name]));
+
+  const onMenu = new Set(menu?.isOpen ? menu.foods.map((f) => f.id) : []);
 
   return (
     <main className="mx-auto w-full max-w-md space-y-8 p-5">
@@ -57,6 +59,7 @@ export default async function Page({ params }: { params: Promise<{ key: string }
             <label className="flex flex-1 items-center gap-3 py-1">
               <input form="vote" type="checkbox" name="food" value={f.id} className="size-5" />
               {f.name}
+              {onMenu.has(f.id) && <span className="text-sm opacity-60">on the menu</span>}
             </label>
             <form action={removeFood.bind(null, key, f.id)}>
               <button className="text-sm underline opacity-60">remove</button>
@@ -64,9 +67,23 @@ export default async function Page({ params }: { params: Promise<{ key: string }
           </div>
         ))}
         {foods.length > 0 && (
-          <button form="vote" className={button}>
-            Start new vote with checked foods
-          </button>
+          <div className="flex flex-wrap gap-2">
+            {menu?.isOpen && (
+              <button form="vote" formAction={addToVote.bind(null, key)} className={button}>
+                Add to current vote
+              </button>
+            )}
+            <button
+              form="vote"
+              className={
+                menu?.isOpen
+                  ? "rounded-lg border border-orange-600 px-4 py-2 font-semibold"
+                  : button
+              }
+            >
+              Start new vote
+            </button>
+          </div>
         )}
       </section>
 

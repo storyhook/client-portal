@@ -57,9 +57,30 @@ export async function closeVoting(key: string) {
   done();
 }
 
+function checkedFoods(formData: FormData): string[] {
+  return formData.getAll("food").filter((v): v is string => typeof v === "string");
+}
+
+// Adds to the open menu; votes already cast stay as they are.
+export async function addToVote(key: string, formData: FormData) {
+  const client = await db(key);
+  const foodIds = checkedFoods(formData);
+  const menu = await client.from("dinner_menus").select("id").eq("is_open", true).maybeSingle();
+  if (menu.error) throw menu.error;
+  const menuId = menu.data?.id;
+  if (menuId && foodIds.length > 0) {
+    check(
+      await client
+        .from("dinner_menu_items")
+        .upsert(foodIds.map((food_id) => ({ menu_id: menuId, food_id }))),
+    );
+  }
+  done();
+}
+
 export async function startVote(key: string, formData: FormData) {
   const client = await db(key);
-  const foodIds = formData.getAll("food").filter((v): v is string => typeof v === "string");
+  const foodIds = checkedFoods(formData);
   if (foodIds.length === 0) return;
 
   check(await client.from("dinner_menus").update({ is_open: false }).eq("is_open", true));
