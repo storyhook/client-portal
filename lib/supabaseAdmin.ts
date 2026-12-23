@@ -13,7 +13,8 @@ export function getSupabaseAdmin(): SupabaseClient {
     if (!url || !key) {
       throw new Error("SUPABASE_URL and SUPABASE_SECRET_KEY must be set");
     }
-    admin = createClient(url, key, {
+    // Keep only the origin: a pasted "…/rest/v1/" makes every query fail.
+    admin = createClient(new URL(url).origin, key, {
       auth: {
         autoRefreshToken: false,
         persistSession: false,
