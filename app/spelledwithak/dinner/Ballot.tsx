@@ -4,28 +4,39 @@ import { useState, useSyncExternalStore, useTransition } from "react";
 import { setVote } from "./actions";
 import type { Menu, Named } from "./data";
 
-const STORAGE_KEY = "dinner-kid";
+const STORAGE_KEY = "dinner-guest";
 const listeners = new Set<() => void>();
 const subscribe = (cb: () => void) => {
   listeners.add(cb);
   return () => void listeners.delete(cb);
 };
+const save = (value: string) => {
+  localStorage.setItem(STORAGE_KEY, value);
+  listeners.forEach((cb) => cb());
+};
+
+function Ornament() {
+  return (
+    <div aria-hidden className="flex items-center justify-center gap-3 text-[#a8823a]">
+      <span className="h-px w-16 bg-current" />
+      <span className="text-xs">◆</span>
+      <span className="h-px w-16 bg-current" />
+    </div>
+  );
+}
 
 export function Ballot({ menu, kids }: { menu: Menu; kids: Named[] }) {
-  // Remember who is using this device.
-  const stored = useSyncExternalStore(
+  // "<menuId>:<kidId>", so each new dinner asks who is at the table again.
+  // undefined until the browser has read it, to avoid flashing the question.
+  const stored = useSyncExternalStore<string | null | undefined>(
     subscribe,
     () => localStorage.getItem(STORAGE_KEY),
-    () => null,
+    () => undefined,
   );
-  const me = kids.find((k) => k.id === stored);
+  const [menuId, kidId] = stored?.split(":") ?? [];
+  const me = menuId === menu.id ? kids.find((k) => k.id === kidId) : undefined;
   const [pending, startTransition] = useTransition();
   const [failed, setFailed] = useState(false);
-
-  function pick(id: string) {
-    localStorage.setItem(STORAGE_KEY, id);
-    listeners.forEach((cb) => cb());
-  }
 
   function toggle(foodId: string, on: boolean) {
     if (!me) return;
@@ -39,64 +50,71 @@ export function Ballot({ menu, kids }: { menu: Menu; kids: Named[] }) {
     });
   }
 
-  const names = (ids: string[]) =>
-    kids.filter((k) => ids.includes(k.id)).map((k) => k.name).join(", ");
+  if (menu.isOpen && stored === undefined) return null;
+
+  if (menu.isOpen && !me) {
+    return (
+      <section className="space-y-6">
+        <h2 className="text-3xl italic">Who is dining with us?</h2>
+        <div className="space-y-3">
+          {kids.map((k) => (
+            <button
+              key={k.id}
+              onClick={() => save(`${menu.id}:${k.id}`)}
+              className="block w-full border border-[#a8823a] py-4 text-xl uppercase tracking-[0.25em] transition-colors hover:bg-[#a8823a]/15 active:bg-[#a8823a]/30"
+            >
+              {k.name}
+            </button>
+          ))}
+        </div>
+      </section>
+    );
+  }
 
   return (
-    <>
+    <section className="space-y-6">
       {menu.isOpen ? (
-        <section className="space-y-2">
-          <h2 className="font-semibold">Who are you?</h2>
-          <div className="flex flex-wrap gap-2">
-            {kids.map((k) => (
-              <button
-                key={k.id}
-                onClick={() => pick(k.id)}
-                aria-pressed={k.id === me?.id}
-                className="rounded-full border border-neutral-400 px-5 py-2 aria-pressed:border-orange-600 aria-pressed:bg-orange-600 aria-pressed:text-white"
-              >
-                {k.name}
-              </button>
-            ))}
-          </div>
-        </section>
+        <div className="space-y-1">
+          <h2 className="text-3xl italic">Good evening, {me?.name}</h2>
+          <p className="text-lg">Select as many dishes as you please.</p>
+        </div>
       ) : (
-        <p className="font-semibold">Voting is closed. Here&apos;s how it went.</p>
+        <div className="space-y-1">
+          <h2 className="text-3xl italic">The kitchen is closed</h2>
+          <p className="text-lg">Here is how the table chose.</p>
+        </div>
       )}
-
-      <section className="space-y-2">
-        {menu.isOpen && (
-          <h2 className="font-semibold">
-            {me ? "Tap everything you'd like" : "Tap your name first"}
-          </h2>
-        )}
+      <Ornament />
+      <ul className="space-y-2">
         {menu.foods.map((food) => {
-          const mine = !!me && food.voterIds.includes(me.id);
+          const voters = kids.filter((k) => food.voterIds.includes(k.id));
+          const mine = menu.isOpen && !!me && food.voterIds.includes(me.id);
           return (
-            <button
-              key={food.id}
-              onClick={() => toggle(food.id, !mine)}
-              disabled={!menu.isOpen || !me || pending}
-              aria-pressed={mine}
-              className="flex w-full items-center justify-between gap-3 rounded-xl border border-neutral-400 p-4 text-left aria-pressed:border-orange-600 aria-pressed:bg-orange-600/15"
-            >
-              <span>
-                <span className="block text-lg">
-                  {mine ? "✓ " : ""}
-                  {food.name}
+            <li key={food.id}>
+              <button
+                onClick={() => toggle(food.id, !mine)}
+                disabled={!menu.isOpen || pending}
+                aria-pressed={mine}
+                className="w-full border border-transparent px-3 py-3 transition-colors enabled:hover:border-[#a8823a]/50 aria-pressed:border-[#a8823a] aria-pressed:bg-[#a8823a]/15"
+              >
+                <span className="block text-2xl uppercase tracking-[0.15em]">{food.name}</span>
+                <span className="block min-h-6 text-base italic text-[#7a5c22]">
+                  {voters.length > 0 && `◆ ${voters.map((k) => k.name).join(" · ")}`}
                 </span>
-                <span className="block text-sm opacity-70">
-                  {names(food.voterIds) || "No votes yet"}
-                </span>
-              </span>
-              <span className="text-2xl font-bold">
-                {kids.filter((k) => food.voterIds.includes(k.id)).length}
-              </span>
-            </button>
+              </button>
+            </li>
           );
         })}
-        {failed && <p className="text-red-600">That vote didn&apos;t save. Try again.</p>}
-      </section>
-    </>
+      </ul>
+      {failed && <p className="text-red-800">That choice didn&apos;t save. Please try again.</p>}
+      {menu.isOpen && (
+        <>
+          <Ornament />
+          <button onClick={() => save("")} className="text-base italic underline underline-offset-4">
+            Not {me?.name}?
+          </button>
+        </>
+      )}
+    </section>
   );
 }
