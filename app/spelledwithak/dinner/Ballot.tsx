@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useSyncExternalStore, useTransition } from "react";
-import { setVote } from "./actions";
+import { setVote, suggestDish } from "./actions";
 import type { Menu, Named } from "./data";
 
 const STORAGE_KEY = "dinner-guest";
@@ -44,6 +44,22 @@ export function Ballot({ menu, kids }: { menu: Menu; kids: Named[] }) {
     startTransition(async () => {
       try {
         await setVote(menu.id, foodId, me.id, on);
+      } catch {
+        setFailed(true);
+      }
+    });
+  }
+
+  function suggest(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const form = e.currentTarget;
+    const dish = String(new FormData(form).get("dish") ?? "").trim();
+    if (!me || !dish) return;
+    setFailed(false);
+    startTransition(async () => {
+      try {
+        await suggestDish(menu.id, me.id, dish);
+        form.reset();
       } catch {
         setFailed(true);
       }
@@ -106,6 +122,29 @@ export function Ballot({ menu, kids }: { menu: Menu; kids: Named[] }) {
           );
         })}
       </ul>
+      {menu.isOpen && (
+        <form onSubmit={suggest} className="space-y-2 px-3">
+          <label htmlFor="dish" className="block text-xl italic">
+            Something else? Suggest a dish
+          </label>
+          <div className="flex gap-2">
+            <input
+              id="dish"
+              name="dish"
+              required
+              maxLength={60}
+              autoComplete="off"
+              className="min-w-0 flex-1 border border-[#a8823a] bg-transparent px-3 py-2 text-xl"
+            />
+            <button
+              disabled={pending}
+              className="border border-[#a8823a] px-4 py-2 uppercase tracking-[0.2em] active:bg-[#a8823a]/30"
+            >
+              Add
+            </button>
+          </div>
+        </form>
+      )}
       {failed && <p className="text-red-800">That choice didn&apos;t save. Please try again.</p>}
       {menu.isOpen && (
         <>
