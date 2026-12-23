@@ -1,14 +1,14 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { createServerClient } from "@supabase/ssr";
 import { canAccessApp } from "@/lib/appAccess";
-import { isLinkedApp, parseAppPath } from "@/lib/routing";
+import { isPublicApp, parseAppPath } from "@/lib/routing";
 
 // Default-deny gate for /<client>/<app>/*: every app path that isn't a
-// link-only app needs a signed-in user whose client has been granted the app.
+// public app needs a signed-in user whose client has been granted the app.
 // Apps also re-check in their own layout via requireAppAccess().
 export async function proxy(request: NextRequest) {
   const parsed = parseAppPath(request.nextUrl.pathname);
-  if (!parsed || isLinkedApp(parsed.client, parsed.app)) {
+  if (!parsed || isPublicApp(parsed.client, parsed.app)) {
     return NextResponse.next();
   }
 

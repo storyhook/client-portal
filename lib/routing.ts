@@ -8,6 +8,11 @@ export const LINKED_APPS: Record<string, string> = {
   "rdbg/marketing-projects": "https://rdbg.vercel.app",
 };
 
+// Link-only apps that live in this repo (app/<client>/<app>). proxy.ts lets
+// them through without sign-in, so they must protect anything private
+// themselves.
+export const PUBLIC_APPS = new Set<string>(["spelledwithak/dinner"]);
+
 // Old URLs that must keep working.
 export const LEGACY_REDIRECTS: Record<string, string> = {
   "/apps/rdbg": "/rdbg/marketing-projects",
@@ -35,6 +40,10 @@ export function parseAppPath(pathname: string): { client: string; app: string } 
 
 export function isLinkedApp(client: string, app: string): boolean {
   return `${client}/${app}` in LINKED_APPS;
+}
+
+export function isPublicApp(client: string, app: string): boolean {
+  return isLinkedApp(client, app) || PUBLIC_APPS.has(`${client}/${app}`);
 }
 
 // Only same-site paths, so ?next= can't send people to another domain.

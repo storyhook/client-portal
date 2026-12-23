@@ -11,6 +11,10 @@ URL layout: `/<client>/<app>`. `<client>` is `organizations.slug`, `<app>` is
 rewrite. Add `"client/app": "https://<project>.vercel.app"` to `LINKED_APPS`
 in `lib/routing.ts`; the app must build with base path `/<client>/<app>/`.
 
+**Link-only, in this repo** (small apps): create `app/<client>/<app>/` and add
+`"client/app"` to `PUBLIC_APPS` in `lib/routing.ts`. No sign-in gate, so the
+app checks anything private itself (see `app/spelledwithak/dinner`).
+
 **Sign-in** (magic link, client must be granted the app): lives in this repo.
 1. In `/admin`, add the app under its client (creates the `apps` row), then
    grant it to the client on the org page.
